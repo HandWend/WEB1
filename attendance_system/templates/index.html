@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}근태 자동화 프로그램 - 대시보드{% endblock %}
+{% block content %}
+<h1>근태 자동화 프로그램</h1>
+<p class="sub">인원 200명(현장직 138 / 관리직 62, 11개 부서) · 근무시간 08:30~18:00</p>
+
+<div class="summary">
+  <div class="card">
+    <div class="n">200</div>
+    <div class="label">총 인원</div>
+  </div>
+  <div class="card">
+    <div class="n">138</div>
+    <div class="label">현장직</div>
+  </div>
+  <div class="card">
+    <div class="n">62</div>
+    <div class="label">관리직(11개 부서)</div>
+  </div>
+</div>
+
+<h2 style="font-size:15px;">양식</h2>
+<ul>
+  <li><a href="/checkin">출근 보고용 양식</a> — 당일 출근 현황을 30초 주기로 자동 갱신하며, 표준 출근시각(08:30) 경과 후 미체크인 인원은 지각/결근으로 자동 전환됩니다.</li>
+  <li><a href="/daily">전일 근태 보고용 양식</a> — 어제(또는 지정일) 전체 인원의 최종 근태(14종 코드)와 현장직 초과근무, 관리직 토요/공휴수당 대상시간을 집계합니다.</li>
+</ul>
+
+<h2 style="font-size:15px;">규칙 요약</h2>
+<ul>
+  <li>근무시간: 08:30 ~ 18:00 (실근무 8.5시간)</li>
+  <li>현장직: 18:30 이후 근무분부터 초과근무수당 지급 (2026-08-01 시행)</li>
+  <li>관리직: 토요일/공휴일 근무 시 실근무시간만큼 토요수당·공휴수당 지급</li>
+</ul>
+{% endblock %}
