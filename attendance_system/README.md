@@ -63,6 +63,32 @@
   전원의 최종 근태 14종 코드 집계, 현장직 초과근무 합계, 관리직 토요/공휴
   수당 대상시간 합계를 함께 표시.
 
+### 6. 엑셀 보고서 자동 생성 (`excel_report.py`, `excel_scheduler.py`)
+하루 **3회** 자동으로 `.xlsx` 파일을 생성해 로컬 폴더(`config.EXCEL_OUTPUT_DIR`,
+기본값 `attendance_system/reports_output/`)에 저장합니다. 브라우저를 열어둘
+필요 없이 서버(백그라운드 스레드)가 지정 시각에 자동으로 저장합니다.
+
+| 시각 | 점검 목적 | 특화 시트 |
+|---|---|---|
+| 08:30 (출근) | 지각자 없는지 확인 | 지각자 |
+| 18:00 (퇴근) | 조퇴자 파악 | 조퇴자 |
+| 00:00 (자정) | 잔업/야간근무자 파악 (전일 마감 기준) | 잔업자(미퇴근) |
+
+모든 보고서는 공통으로 **요약 시트**(총 인원, 현장직/관리직 인원, 부서별
+인원, 당일 출근 예정 인원, 당일 실제 출근 인원, 출근율, 근태이상자 수와
+종류별 집계)와 **근태이상자 시트**(지각/조퇴/외출/결근 전체 목록)를 포함합니다.
+
+- 실제 PC의 다운로드 폴더 등 원하는 위치에 저장하려면 환경변수로 지정:
+  ```bash
+  export ATTENDANCE_EXCEL_DIR="/Users/내이름/Downloads"
+  ```
+- 자정(00:00) 보고서의 "잔업자"는 전일 기준으로 **체크인은 했지만 아직
+  체크아웃하지 않은 인원**입니다(사전 등록된 `야간근무` 코드 포함). 자정은
+  실제로 야간근무자가 근무 중인 시점이므로, 사전 신청 확인이 아니라
+  "지금 누가 아직 퇴근하지 않았는지"를 점검하는 용도입니다.
+- 웹 화면 `/reports` 에서 생성된 파일을 내려받거나, 테스트용으로 즉시
+  1회 생성할 수 있습니다.
+
 ## 실행 방법
 
 ```bash
@@ -96,6 +122,9 @@ curl -X POST http://localhost:5000/api/checkout \
 curl -X POST http://localhost:5000/api/attendance \
   -H "Content-Type: application/json" \
   -d '{"emp_id":"M-총무-001","status_code":"연차"}'
+
+# 엑셀 보고서 즉시 1회 생성(테스트용) — slot: checkin | checkout | midnight
+curl -X POST "http://localhost:5000/api/excel-report/run?slot=checkin"
 ```
 
 ## 파일 구성
@@ -111,9 +140,12 @@ attendance_system/
 ├── seed_holidays.py       # 공휴일 데이터 적재
 ├── engine.py              # 시간 기반 자동 판정 엔진 + 백그라운드 스케줄러
 ├── reports.py             # 보고 양식 데이터 조립
+├── excel_report.py        # 엑셀(.xlsx) 보고서 작성
+├── excel_scheduler.py      # 하루 3회(08:30/18:00/00:00) 엑셀 자동 생성 스케줄러
 ├── app.py                 # Flask 라우트
-├── templates/             # base / index / checkin_report / daily_report
-└── data/attendance.db     # SQLite (실행 시 자동 생성, git에는 포함 안 함)
+├── templates/             # base / index / checkin_report / daily_report / reports_list
+├── data/attendance.db     # SQLite (실행 시 자동 생성, git에는 포함 안 함)
+└── reports_output/        # 자동 생성된 엑셀 보고서(실행 시 자동 생성, git에는 포함 안 함)
 ```
 
 ## 실제 운영 전환 시 고려사항

@@ -1,3 +1,4 @@
 data/*.db
+reports_output/*.xlsx
 __pycache__/
 *.pyc

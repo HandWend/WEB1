@@ -73,6 +73,36 @@ def build_checkin_report(now: Optional[datetime] = None) -> dict:
     }
 
 
+def fetch_still_clocked_in(work_date: date) -> list[dict]:
+    """해당 날짜에 체크인은 했지만 아직 체크아웃하지 않은 인원 (자정 기준 잔업/야간근무 추정)."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT e.emp_id, e.name, e.category, e.department, a.check_in, a.status_code
+            FROM attendance a
+            JOIN employees e ON e.emp_id = a.emp_id
+            WHERE a.work_date = ? AND a.check_in IS NOT NULL AND a.check_out IS NULL
+            ORDER BY e.category DESC, e.department, e.emp_id
+            """,
+            (work_date.isoformat(),),
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {
+            "emp_id": r["emp_id"],
+            "name": r["name"],
+            "category": r["category"],
+            "department": r["department"],
+            "check_in": r["check_in"] or "-",
+            "status": r["status_code"] or "야간근무",
+            "color": get_status_color(r["status_code"] or "야간근무"),
+        }
+        for r in rows
+    ]
+
+
 def build_daily_report(target_date: Optional[date] = None) -> dict:
     """전일(또는 지정일) 근무인원 근태 보고용 양식 데이터."""
     target_date = target_date or (date.today() - timedelta(days=1))

@@ -10,20 +10,26 @@ POST /api/checkin                직원 체크인 기록 {emp_id, time?}
 POST /api/checkout               직원 체크아웃 기록 {emp_id, time?}
 POST /api/attendance             수동 근태코드 지정 {emp_id, date?, status_code, note?}
 POST /api/run-auto-update        자동판정 즉시 1회 실행(관리용)
+GET  /reports                    자동 생성된 엑셀 보고서 목록(다운로드 링크)
+GET  /reports/<filename>         엑셀 보고서 다운로드
+POST /api/excel-report/run       엑셀 보고서 즉시 1회 생성(관리용) ?slot=checkin|checkout|midnight
 """
 from __future__ import annotations
 
 from datetime import date, datetime, time as dtime
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 
 import engine
-from config import ATTENDANCE_CODES
+import excel_report
+from config import ATTENDANCE_CODES, EXCEL_OUTPUT_DIR, EXCEL_REPORT_SLOTS
 from db import init_db
+from excel_scheduler import ExcelReportScheduler
 from reports import build_checkin_report, build_daily_report
 
 app = Flask(__name__)
 scheduler = engine.AttendanceScheduler(interval_seconds=30)
+excel_scheduler = ExcelReportScheduler()
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -104,7 +110,34 @@ def api_run_auto_update():
     return jsonify({"ok": True, "evaluated": n})
 
 
+@app.route("/reports")
+def list_reports():
+    files = []
+    if EXCEL_OUTPUT_DIR.exists():
+        files = sorted((f.name for f in EXCEL_OUTPUT_DIR.glob("*.xlsx")), reverse=True)
+    slots = [{"time": t.strftime("%H:%M"), "slot": slot, "label": label} for t, slot, label in EXCEL_REPORT_SLOTS]
+    return render_template("reports_list.html", files=files, slots=slots, output_dir=str(EXCEL_OUTPUT_DIR))
+
+
+@app.route("/reports/<filename>")
+def download_report(filename):
+    if "/" in filename or "\\" in filename:
+        abort(404)
+    return send_from_directory(EXCEL_OUTPUT_DIR, filename, as_attachment=True)
+
+
+@app.route("/api/excel-report/run", methods=["POST"])
+def api_run_excel_report():
+    slot = request.args.get("slot", "checkin")
+    valid_slots = {s for _, s, _ in EXCEL_REPORT_SLOTS}
+    if slot not in valid_slots:
+        return jsonify({"ok": False, "error": f"slot은 {', '.join(sorted(valid_slots))} 중 하나여야 합니다"}), 400
+    path = excel_report.save_report(slot)
+    return jsonify({"ok": True, "slot": slot, "path": str(path)})
+
+
 if __name__ == "__main__":
     init_db()
     scheduler.start()
+    excel_scheduler.start()
     app.run(host="0.0.0.0", port=5000, debug=False)

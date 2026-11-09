@@ -6,7 +6,9 @@
 """
 from __future__ import annotations
 
+import os
 from datetime import date, time
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # 근태 코드 (14종) : 코드명 -> (표시색상 HEX, 설명)
@@ -85,3 +87,28 @@ LATE_GRACE_MINUTES = 0
 
 # 근무일 마감(결근 최종 확정) 시각 — 이 시각까지 출근기록/휴가코드가 전혀 없으면 결근으로 확정
 DAY_FINALIZE_TIME = time(19, 0)
+
+# ---------------------------------------------------------------------------
+# 근태이상 분류 (엑셀 보고서 집계용)
+# ---------------------------------------------------------------------------
+# ATTENDANCE_CODES 의 category == "이상근태" 코드 (지각/조퇴/외출/결근)
+ANOMALY_CODES = {code for code, meta in ATTENDANCE_CODES.items() if meta["category"] == "이상근태"}
+
+# 하루 종일 자리에 없는 것이 정상인 코드 — "당일 출근 예정 인원" 산정 시 총원에서 제외
+FULL_DAY_ABSENCE_CODES = {"연차", "생휴", "공상", "경조", "무휴", "교육", "출장", "퇴사"}
+
+# ---------------------------------------------------------------------------
+# 엑셀 보고서 자동 생성 — 하루 3회(출근/퇴근/자정) 로컬 폴더에 자동 저장
+# ---------------------------------------------------------------------------
+# 운영 PC의 실제 다운로드 폴더 등으로 저장하려면 환경변수로 지정:
+#   export ATTENDANCE_EXCEL_DIR="/Users/me/Downloads"
+EXCEL_OUTPUT_DIR = Path(
+    os.environ.get("ATTENDANCE_EXCEL_DIR", str(Path(__file__).parent / "reports_output"))
+)
+
+# 하루 3회 자동 생성 시각: 출근 점검(지각자) / 퇴근 점검(조퇴자) / 자정 점검(잔업·야간근무자, 전일 마감 요약)
+EXCEL_REPORT_SLOTS: list[tuple[time, str, str]] = [
+    (time(8, 30), "checkin", "출근"),
+    (time(18, 0), "checkout", "퇴근"),
+    (time(0, 0), "midnight", "자정"),
+]

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}엑셀 보고서{% endblock %}
+{% block content %}
+<h1>엑셀 근태 보고서</h1>
+<p class="sub">
+  매일 {% for s in slots %}{{ s.time }}({{ s.label }}){% if not loop.last %}, {% endif %}{% endfor %}
+  3회 자동 생성되어 아래 폴더에 저장됩니다.
+</p>
+<p class="sub">저장 경로: <code>{{ output_dir }}</code></p>
+
+<h2 style="font-size:15px;">즉시 생성(테스트용)</h2>
+<ul class="slot-list">
+  {% for s in slots %}
+  <li>{{ s.label }} 점검({{ s.time }}) —
+    <button class="btn" onclick="runSlot('{{ s.slot }}')">지금 생성</button>
+  </li>
+  {% endfor %}
+</ul>
+<p id="run-result" class="sub"></p>
+
+<h2 style="font-size:15px;">생성된 파일</h2>
+{% if files %}
+<ul class="slot-list">
+  {% for f in files %}
+  <li><a class="btn secondary" href="/reports/{{ f }}">{{ f }}</a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="sub">아직 생성된 보고서가 없습니다.</p>
+{% endif %}
+
+<script>
+async function runSlot(slot) {
+  const res = await fetch('/api/excel-report/run?slot=' + slot, { method: 'POST' });
+  const data = await res.json();
+  document.getElementById('run-result').textContent = data.ok
+    ? ('생성 완료: ' + data.path)
+    : ('실패: ' + data.error);
+  if (data.ok) setTimeout(() => location.reload(), 500);
+}
+</script>
+{% endblock %}
