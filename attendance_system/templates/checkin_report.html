@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}출근 보고용 양식{% endblock %}
+{% block content %}
+<h1>출근 보고용 양식 <span id="work-date">({{ data.work_date }})</span></h1>
+<p class="sub">서버가 30초 주기로 자동 재판정하며, 이 화면은 15초 주기로 갱신됩니다.
+  마지막 갱신: <span id="generated-at">{{ data.generated_at }}</span></p>
+
+<div class="legend">
+  {% for code, meta in data.legend.items() %}
+  <span class="chip" style="background: {{ meta.color }};">{{ code }}</span>
+  {% endfor %}
+</div>
+
+<div class="summary" id="summary">
+  {% for status, cnt in data.summary %}
+  <div class="card">
+    <div class="n">{{ cnt }}</div>
+    <div class="label">{{ status }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="table-wrap">
+<table id="tbl">
+  <thead>
+    <tr>
+      <th>구분</th><th>부서</th><th>사번</th><th>성명</th><th>출근시각</th><th>상태</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in data.people %}
+    <tr>
+      <td>{{ p.category }}</td>
+      <td>{{ p.department }}</td>
+      <td>{{ p.emp_id }}</td>
+      <td>{{ p.name }}</td>
+      <td>{{ p.check_in }}</td>
+      <td><span class="badge" style="background: {{ p.color }};">{{ p.status }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<footer>총 {{ data.total }}명 · 근무시간 08:30~18:00 · 지각/결근은 시간 경과에 따라 시스템이 자동 판정합니다.</footer>
+
+<script>
+async function refresh() {
+  try {
+    const res = await fetch('/api/checkin-report');
+    const data = await res.json();
+    document.getElementById('work-date').textContent = '(' + data.work_date + ')';
+    document.getElementById('generated-at').textContent = data.generated_at;
+
+    const summary = document.getElementById('summary');
+    summary.innerHTML = data.summary.map(([status, cnt]) =>
+      `<div class="card"><div class="n">${cnt}</div><div class="label">${status}</div></div>`
+    ).join('');
+
+    const tbody = document.querySelector('#tbl tbody');
+    tbody.innerHTML = data.people.map(p => `
+      <tr>
+        <td>${p.category}</td>
+        <td>${p.department}</td>
+        <td>${p.emp_id}</td>
+        <td>${p.name}</td>
+        <td>${p.check_in}</td>
+        <td><span class="badge" style="background: ${p.color};">${p.status}</span></td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    console.error('갱신 실패', e);
+  }
+}
+setInterval(refresh, 15000);
+</script>
+{% endblock %}

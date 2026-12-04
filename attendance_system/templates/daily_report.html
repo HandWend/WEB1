@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}전일 근태 보고용 양식{% endblock %}
+{% block content %}
+<h1>전일 근무인원 근태 보고 ({{ data.work_date }})</h1>
+<p class="sub">
+  <form method="get" style="display:inline;">
+    조회일: <input type="date" name="date" value="{{ data.work_date }}">
+    <button type="submit">조회</button>
+  </form>
+</p>
+
+<div class="legend">
+  {% for code, meta in data.legend.items() %}
+  <span class="chip" style="background: {{ meta.color }};">{{ code }}</span>
+  {% endfor %}
+</div>
+
+<div class="summary">
+  {% for status, cnt in data.summary %}
+  <div class="card">
+    <div class="n">{{ cnt }}</div>
+    <div class="label">{{ status }}</div>
+  </div>
+  {% endfor %}
+  <div class="card">
+    <div class="n">{{ data.total_field_overtime_hours }}h</div>
+    <div class="label">현장직 초과근무 합계</div>
+  </div>
+  <div class="card">
+    <div class="n">{{ data.total_management_allowance_hours }}h</div>
+    <div class="label">관리직 토요/공휴수당 대상시간 합계</div>
+  </div>
+</div>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>구분</th><th>부서</th><th>사번</th><th>성명</th>
+      <th>출근</th><th>퇴근</th><th>상태</th><th>초과근무(분)</th><th>수당대상(h)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in data.people %}
+    <tr>
+      <td>{{ p.category }}</td>
+      <td>{{ p.department }}</td>
+      <td>{{ p.emp_id }}</td>
+      <td>{{ p.name }}</td>
+      <td>{{ p.check_in }}</td>
+      <td>{{ p.check_out }}</td>
+      <td><span class="badge" style="background: {{ p.color }};">{{ p.status }}</span></td>
+      <td>{{ p.overtime_minutes if p.category == '현장직' else '-' }}</td>
+      <td>{{ p.allowance_hours if p.category == '관리직' and p.allowance_hours else '-' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<footer>총 {{ data.total }}명 대상 · 현장직 초과근무는 18:30 이후 근무분(2026-08-01 시행), 관리직 수당은 토요일/공휴일 실근무시간 기준입니다.</footer>
+{% endblock %}
